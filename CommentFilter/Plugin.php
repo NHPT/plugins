@@ -81,7 +81,7 @@ class CommentFilter_Plugin implements Typecho_Plugin_Interface
         $form->addInput($opt_nocn);
 
         $opt_nopl = new Typecho_Widget_Helper_Form_Element_Radio('opt_nopl', array("none" => "无动作", "waiting" => "标记为待审核", "spam" => "标记为垃圾", "abandon" => "评论失败"), "none",
-			_t('首次评论操作'), "如果评论人没有评论过，则强行按该操作执行");
+			_t('首次评论操作'), "如果评论者没有同昵称、同邮箱且已通过审核的历史评论，则执行该操作");
         $form->addInput($opt_nopl);
 
         $opt_ban = new Typecho_Widget_Helper_Form_Element_Radio('opt_ban', array("none" => "无动作", "waiting" => "标记为待审核", "spam" => "标记为垃圾", "abandon" => "评论失败"), "abandon",
@@ -169,16 +169,23 @@ class CommentFilter_Plugin implements Typecho_Plugin_Interface
 
 		//首次评论操作
 		if($opt == "none" && $filter_set->opt_nopl != "none"){
+			$row = false;
 			if($comment_mail !== ''){
 				$db = Typecho_Db::get();
-				$row = $db->fetchRow($db->select('mail')
+				$row = $db->fetchRow($db->select('coid')
 					->from('table.comments')
-					->where('mail = ?', $comment_mail)
+					->where(
+						'author = ? AND mail = ? AND type = ? AND status = ?',
+						$comment_author,
+						$comment_mail,
+						'comment',
+						'approved'
+					)
 					->limit(1));
-				if(!$row){
-					$error = "首次评论已被限制";
-					$opt = $filter_set->opt_nopl;
-				}
+			}
+			if(!$row){
+				$error = "首次评论已被限制";
+				$opt = $filter_set->opt_nopl;
 			}
 		}
 
